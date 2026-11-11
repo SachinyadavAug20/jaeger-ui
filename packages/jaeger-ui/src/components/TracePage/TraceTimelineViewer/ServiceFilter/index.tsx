@@ -18,6 +18,7 @@ import { Microseconds } from '../../../../types/units';
 import {
   describeCriterion,
   hiddenServices,
+  countAttributeMatches,
   hidesEverySpan,
   IClause,
   ISpanFilter,
@@ -32,6 +33,7 @@ import {
   normalizeFilter,
   KEEP_NEEDS_LIFT,
   LEAVES_NO_SPAN,
+  NO_SPAN_MATCHES,
   withKeepRange,
   withKeptAndHidden,
 } from '../../spanFilter';
@@ -284,15 +286,23 @@ export default function SpanFilterButton({
   );
   // The eye that would leave no span shown is disabled before the click, because an attribute that
   // matches nothing has no edit that would make the clause valid afterwards.
+  // A text that matches no span disables both eyes: keeping it would empty the tree and hiding it
+  // would change nothing. A text that matches some spans disables an eye only when its clause,
+  // together with the clauses already in the draft, leaves no span shown.
+  const attributeMatches = useMemo(
+    () => (attributeText ? countAttributeMatches(trace.spans, attributeText) : 0),
+    [attributeText, trace.spans]
+  );
   const attributeReason = useCallback(
     (verb: Verb): string | null => {
       if (verb === 'keep' && !keepAllowed) return KEEP_NEEDS_LIFT;
       if (!attributeText) return null;
+      if (attributeMatches === 0) return NO_SPAN_MATCHES;
       return hidesEverySpan(trace.spans, normalizeFilter(withAttribute(editing, verb)))
         ? LEAVES_NO_SPAN
         : null;
     },
-    [attributeText, editing, keepAllowed, trace.spans, withAttribute]
+    [attributeMatches, attributeText, editing, keepAllowed, trace.spans, withAttribute]
   );
   const attributeKeepReason = attributeReason('keep');
   const attributeHideReason = attributeReason('hide');

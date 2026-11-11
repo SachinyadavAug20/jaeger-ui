@@ -16,6 +16,7 @@ import {
   ISpanFilter,
   KEEP_NEEDS_LIFT,
   LEAVES_NO_SPAN,
+  NO_SPAN_MATCHES,
   withHiddenServices,
 } from '../../spanFilter';
 
@@ -1499,10 +1500,15 @@ describe('SpanFilterButton', () => {
       fireEvent.change(input, { target: { value: 'nothing:here' } });
       fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
       fireEvent.click(screen.getByRole('button', { name: 'Keep spans with it' }));
-      expect(screen.getByRole('button', { name: 'Keep spans with it' })).toHaveAttribute(
+      // Nothing matches, so keeping would empty the tree and hiding would change nothing.
+      const keep = screen.getByRole('button', { name: 'Keep spans with it' });
+      expect(keep).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('button', { name: 'Hide spans with it' })).toHaveAttribute(
         'aria-disabled',
         'true'
       );
+      fireEvent.focus(keep);
+      await waitFor(() => expect(visibleTooltip()).toHaveTextContent(NO_SPAN_MATCHES));
       expect(onChange).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert')).toBeNull();
     });

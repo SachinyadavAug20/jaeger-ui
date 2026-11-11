@@ -49,6 +49,8 @@ export const EMPTY_SPAN_FILTER: ISpanFilter = { clauses: [], treeMode: 'lift' };
 export const KEEP_NEEDS_LIFT = 'Keep filters need "Lift to its parent" as the tree mode';
 /** The tooltip of a search-input menu entry whose conversion would leave no span shown. */
 export const LEAVES_NO_SPAN = 'This filter would leave no span shown';
+/** The tooltip of the attribute input's eyes while the typed text matches no span of the trace. */
+export const NO_SPAN_MATCHES = 'No span has this attribute';
 
 /** The span type value of a span that carries no gen_ai attributes. */
 const NON_GENAI_SPAN_TYPE = 'none';
@@ -134,6 +136,12 @@ function matchesAttribute(span: IOtelSpan, needle: string): boolean {
   if (!needle) return false;
   const matches = (kv: IAttribute) => kv.value != null && attributeText(kv).includes(needle);
   return span.attributes.entries().some(matches) || span.resource.attributes.entries().some(matches);
+}
+
+/** Counts the spans that an attribute criterion with this text matches. */
+export function countAttributeMatches(spans: ReadonlyArray<IOtelSpan>, text: string): number {
+  const needle = text.toLowerCase();
+  return spans.reduce((n, span) => (matchesAttribute(span, needle) ? n + 1 : n), 0);
 }
 
 type Predicate = (span: IOtelSpan) => boolean;
