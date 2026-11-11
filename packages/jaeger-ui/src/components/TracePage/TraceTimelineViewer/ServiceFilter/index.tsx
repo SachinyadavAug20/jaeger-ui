@@ -391,7 +391,7 @@ export default function SpanFilterButton({
       <KeepControl allowed={!reason} reason={reason ?? undefined}>
         <button
           type="button"
-          className={`FacetList--action is-${verb} ${on ? 'is-on' : 'is-disabled'}`}
+          className={`FacetList--action is-${verb} ${on ? '' : 'is-disabled'}`}
           aria-label={verb === 'keep' ? 'Keep spans with it' : 'Hide spans with it'}
           aria-disabled={!on}
           onClick={() => addAttribute(verb)}

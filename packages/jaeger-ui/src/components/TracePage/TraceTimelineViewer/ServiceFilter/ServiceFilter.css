@@ -305,12 +305,16 @@ SPDX-License-Identifier: Apache-2.0
   color: var(--text-primary);
 }
 
-/* Keep is green and hide is red, as on the chips; the popover's accent colour is everywhere else. */
-.FacetList--action.is-on.is-keep {
+/* An eye is coloured only while its clause is in force, keep green and hide red as on the chips,
+   and shows that colour under the pointer as a preview; the popover's accent colour is everywhere
+   else. The eyes of the attribute input never hold a clause, so they are coloured only on hover. */
+.FacetList--action.is-on.is-keep,
+.FacetList--action.is-keep:hover:not(.is-disabled) {
   color: var(--feedback-success);
 }
 
-.FacetList--action.is-on.is-hide {
+.FacetList--action.is-on.is-hide,
+.FacetList--action.is-hide:hover:not(.is-disabled) {
   color: var(--feedback-error);
 }
 
