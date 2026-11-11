@@ -348,11 +348,11 @@ export function useSpanFilter(
       const without = withHiddenServices(filter, new Set());
       if (!leavesNothing(without)) filter = without;
     }
-    // Avoid unnecessary Zustand writes (and re-renders) when the resolved filter matches.
-    if (!spanFiltersEqual(current, filter)) {
-      setSpanFilter(filter);
-      deselectHidden(filter);
-    }
+    // Avoid unnecessary Zustand writes (and re-renders) when the resolved filter matches. The
+    // selection is checked either way, because a trace that arrives after the filter can select a
+    // span the filter hides.
+    if (!spanFiltersEqual(current, filter)) setSpanFilter(filter);
+    deselectHidden(filter);
     setFilterTrace(latestTrace.current);
     if (cleanSearch != null && cleanSearch !== location.search) {
       writtenSearch.current = cleanSearch;

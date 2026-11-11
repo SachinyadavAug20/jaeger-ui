@@ -712,6 +712,34 @@ describe('useSpanFilter hook', () => {
     expect(storeSetState).toHaveBeenCalledWith(expect.objectContaining({ detailStates: new Map() }));
   });
 
+  it('clears a hidden selection even when the resolved filter is already the current one', () => {
+    const selectedSpanID = 'span-x';
+    const selectedSpan = {
+      spanID: selectedSpanID,
+      resource: { serviceName: 'svc-a' },
+      parentSpan: undefined,
+    } as unknown as IOtelSpan;
+    const llm = {
+      spanID: 'llm',
+      resource: { serviceName: 'svc-a' },
+      parentSpan: selectedSpan,
+      genAIKind: 'LLM_CALL',
+    } as unknown as IOtelSpan;
+    const trace = makeTrace(['svc-a']);
+    (trace as unknown as { spans: IOtelSpan[] }).spans = [selectedSpan, llm];
+    mockStoreState.spanFilter = GENAI_VIEW_FILTER;
+    mockStoreState.detailStates = new Map([[selectedSpanID, {}]]) as typeof mockStoreState.detailStates;
+    const storeSetState = (useTraceTimelineStore as unknown as { setState: ReturnType<typeof vi.fn> })
+      .setState;
+    try {
+      render(React.createElement(HookRenderer, { trace, mode: 'sidepanel', viewDefault: GENAI_VIEW_FILTER }));
+      expect(mockSetSpanFilter).not.toHaveBeenCalled();
+      expect(storeSetState).toHaveBeenCalledWith(expect.objectContaining({ detailStates: new Map() }));
+    } finally {
+      mockStoreState.spanFilter = EMPTY_SPAN_FILTER;
+    }
+  });
+
   it('clears the selected span in sidepanel mode when a view default hides it', () => {
     const selectedSpanID = 'span-x';
     const selectedSpan = {
