@@ -138,10 +138,14 @@ function matchesAttribute(span: IOtelSpan, needle: string): boolean {
   return span.attributes.entries().some(matches) || span.resource.attributes.entries().some(matches);
 }
 
-/** Counts the spans that an attribute criterion with this text matches. */
-export function countAttributeMatches(spans: ReadonlyArray<IOtelSpan>, text: string): number {
+/** The IDs of the spans that an attribute criterion with this text matches. */
+export function attributeMatchIDs(spans: ReadonlyArray<IOtelSpan>, text: string): ReadonlySet<string> {
   const needle = text.toLowerCase();
-  return spans.reduce((n, span) => (matchesAttribute(span, needle) ? n + 1 : n), 0);
+  const ids = new Set<string>();
+  for (const span of spans) {
+    if (matchesAttribute(span, needle)) ids.add(span.spanID);
+  }
+  return ids;
 }
 
 type Predicate = (span: IOtelSpan) => boolean;

@@ -459,6 +459,25 @@ describe('SpanFilterButton', () => {
       expect(screen.getByRole('button', { name: 'keep, switch to hide' })).toBe(document.activeElement);
     });
 
+    it('keeps the focus on a range chip that switches to keep and displaces an earlier keep range', async () => {
+      const range = (verb: 'keep' | 'hide', min: number, max: number): IClause => ({
+        verb,
+        criterion: { shape: 'range', property: 'duration', min, max },
+      });
+      render(
+        <Stateful
+          trace={makeTrace(['svc-a', 'svc-b'])}
+          filter={{ treeMode: 'lift', clauses: [range('keep', 0, 4000), range('hide', 2000, 3000)] }}
+        />
+      );
+      await open();
+      const verb = screen.getByRole('button', { name: 'hide, switch to keep' });
+      verb.focus();
+      fireEvent.click(verb);
+      expect(onChange).toHaveBeenLastCalledWith({ treeMode: 'lift', clauses: [range('keep', 2000, 3000)] });
+      expect(screen.getByRole('button', { name: 'keep, switch to hide' })).toBe(document.activeElement);
+    });
+
     it('switches the verb of a chip that exists only in the draft and applies the draft with it', async () => {
       const lift: ISpanFilter = { ...EMPTY_SPAN_FILTER, treeMode: 'lift' };
       renderButton(makeTrace(['svc-a', 'svc-b', 'svc-c']), lift, 0);
@@ -711,7 +730,7 @@ describe('SpanFilterButton', () => {
       // The popover container is a tooltip too, so the reason is looked up by its text.
       await waitFor(() => expect(screen.getByText(/^Keep filters need/)).toBeInTheDocument());
       // A disabled verb button must not commit a draft that waits for Apply either.
-      fireEvent.click(screen.getAllByRole('checkbox')[1]);
+      fireEvent.click(hideButtons()[1]);
       screen.getAllByRole('button', { name: 'hide, cannot switch' }).forEach(b => fireEvent.click(b));
       expect(onChange).not.toHaveBeenCalled();
     });
@@ -1511,6 +1530,18 @@ describe('SpanFilterButton', () => {
       await waitFor(() => expect(visibleTooltip()).toHaveTextContent(NO_SPAN_MATCHES));
       expect(onChange).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('disables the hide eye in remove mode when every root span has the attribute', async () => {
+      renderButton(withAttribute(makeTrace(['svc-a', 'svc-b']), 'k', 'v', 0));
+      await open();
+      fireEvent.change(screen.getByRole('textbox', { name: 'Attribute contains' }), {
+        target: { value: 'k:v' },
+      });
+      const hide = screen.getByRole('button', { name: 'Hide spans with it' });
+      expect(hide).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.focus(hide);
+      await waitFor(() => expect(visibleTooltip()).toHaveTextContent(LEAVES_NO_SPAN));
     });
 
     it('explains the syntax behind the question mark', async () => {

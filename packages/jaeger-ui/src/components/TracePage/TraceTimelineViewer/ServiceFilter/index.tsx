@@ -18,7 +18,8 @@ import { Microseconds } from '../../../../types/units';
 import {
   describeCriterion,
   hiddenServices,
-  countAttributeMatches,
+  attributeMatchIDs,
+  evaluateSpanFilter,
   hidesEverySpan,
   IClause,
   ISpanFilter,
@@ -90,6 +91,7 @@ function nextVerb(verb: Verb, treeMode: TreeMode): Verb | null {
 }
 
 // The popover keeps at least this height, and this much of the viewport stays free below it.
+const NO_IDS: ReadonlySet<string> = new Set();
 const POPOVER_MIN_HEIGHT = 120;
 const POPOVER_MARGIN = 16;
 // The arrow, the title and the padding that antd draws around the content, which the cap on the
@@ -284,25 +286,40 @@ export default function SpanFilterButton({
     }),
     [attributeText]
   );
-  // The eye that would leave no span shown is disabled before the click, because an attribute that
-  // matches nothing has no edit that would make the clause valid afterwards.
-  // A text that matches no span disables both eyes: keeping it would empty the tree and hiding it
-  // would change nothing. A text that matches some spans disables an eye only when its clause,
-  // together with the clauses already in the draft, leaves no span shown.
+  // The eyes are disabled before the click, because an attribute that matches nothing has no edit
+  // that would make the clause valid afterwards. A text that matches no span disables both eyes:
+  // keeping it would empty the tree and hiding it would change nothing. A text that matches some
+  // spans disables an eye only when its clause, with the draft's clauses, leaves no span shown. The
+  // text is matched once per keystroke, and the draft's hidden set is evaluated once per draft, so
+  // the two eyes cost a set walk each rather than a second and third pass over the attributes.
   const attributeMatches = useMemo(
-    () => (attributeText ? countAttributeMatches(trace.spans, attributeText) : 0),
+    () => (attributeText ? attributeMatchIDs(trace.spans, attributeText) : NO_IDS),
     [attributeText, trace.spans]
+  );
+  const draftHidden = useMemo(
+    () => (attributeText ? evaluateSpanFilter(trace.spans, editing).hiddenIDs : NO_IDS),
+    [attributeText, editing, trace.spans]
   );
   const attributeReason = useCallback(
     (verb: Verb): string | null => {
       if (verb === 'keep' && !keepAllowed) return KEEP_NEEDS_LIFT;
       if (!attributeText) return null;
-      if (attributeMatches === 0) return NO_SPAN_MATCHES;
-      return hidesEverySpan(trace.spans, normalizeFilter(withAttribute(editing, verb)))
-        ? LEAVES_NO_SPAN
-        : null;
+      if (attributeMatches.size === 0) return NO_SPAN_MATCHES;
+      let visibleMatches = 0;
+      attributeMatches.forEach(id => {
+        if (!draftHidden.has(id)) visibleMatches += 1;
+      });
+      if (verb === 'keep') return visibleMatches === 0 ? LEAVES_NO_SPAN : null;
+      if (editing.treeMode === 'remove') {
+        // A hidden root has no subtree on screen, and a matching root takes its subtree with it.
+        const everyRoot = trace.rootSpans.every(
+          span => draftHidden.has(span.spanID) || attributeMatches.has(span.spanID)
+        );
+        return everyRoot ? LEAVES_NO_SPAN : null;
+      }
+      return visibleMatches === trace.spans.length - draftHidden.size ? LEAVES_NO_SPAN : null;
     },
-    [attributeMatches, attributeText, editing, keepAllowed, trace.spans, withAttribute]
+    [attributeMatches, attributeText, draftHidden, editing.treeMode, keepAllowed, trace]
   );
   const attributeKeepReason = attributeReason('keep');
   const attributeHideReason = attributeReason('hide');
@@ -348,6 +365,18 @@ export default function SpanFilterButton({
     commitNow(f => ({ ...f, clauses: [] }));
     setOpen(false);
   }, [commitNow]);
+  // A chip's key is its criterion, without the verb or the position, so that a switch keeps the chip
+  // and the focus on it even when it removes a clause before it. A criterion that appears twice,
+  // under both verbs, gets a counter.
+  const chipKeys = useMemo(() => {
+    const seen = new Map<string, number>();
+    return editing.clauses.map(clause => {
+      const text = describeCriterion(clause.criterion);
+      const n = seen.get(text) ?? 0;
+      seen.set(text, n + 1);
+      return n ? `${text}#${n}` : text;
+    });
+  }, [editing.clauses]);
 
   const apply = useCallback(() => {
     if (draft) onChange(draft);
@@ -448,9 +477,8 @@ export default function SpanFilterButton({
             <div className="SpanFilter--chips">
               {editing.clauses.map((clause, i) => {
                 const next = nextVerb(clause.verb, editing.treeMode);
-                // The key leaves the verb out, so that a switch keeps the chip and the focus on it.
                 return (
-                  <span key={`${i}:${describeCriterion(clause.criterion)}`} className="SpanFilter--chip">
+                  <span key={chipKeys[i]} className="SpanFilter--chip">
                     <Tooltip
                       title={next ? `${clause.verb}; click to switch to ${next}` : KEEP_NEEDS_LIFT}
                       trigger={TOOLTIP_TRIGGERS}
