@@ -21,7 +21,7 @@ type RangeFacetProps = {
 const BINS = 24;
 const STEPS = 100;
 // antd forwards allowCross to the slider it wraps but leaves it out of its prop types.
-const NO_CROSS: object = { allowCross: false };
+const NON_CROSSING_HANDLES: object = { allowCross: false };
 
 /**
  * The logarithmic axis of the histogram and the slider: a slider position from 0 to STEPS maps to
@@ -81,14 +81,14 @@ export default function RangeFacet({ title, values, range, format, keepAllowed, 
 
   // The positions when the gesture began, which say which handle the gesture moved.
   const gestureStart = useRef<[number, number] | null>(null);
-  const move = (next: [number, number]) => {
+  const moveHandles = (next: [number, number]) => {
     gestureStart.current ??= positions;
     setPositions(next);
   };
   // A key gesture ends on key up, which never comes when the handle loses focus first, so the
   // gesture commits on blur instead. A pointer gesture blurs the handle as it starts and ends on
   // pointer up, so it must not.
-  const viaKey = useRef(false);
+  const keyGesture = useRef(false);
 
   // A gesture that moved nothing commits nothing. A bound whose handle did not move keeps its
   // committed value, even one that sits at the end of the axis, so that moving one handle does not
@@ -105,11 +105,11 @@ export default function RangeFacet({ title, values, range, format, keepAllowed, 
       // The handles meet at the bound of the one that did not move; an open bound there is the
       // value of the trace at that end of the axis. At an open start of the axis the range keeps
       // every value drawn there, which includes the values below one.
-      let meet = hi !== startHi ? min : max;
-      if (!(meet > 0 && Number.isFinite(meet))) meet = axis.toValue(lo);
+      let meetingBound = hi !== startHi ? min : max;
+      if (!(meetingBound > 0 && Number.isFinite(meetingBound))) meetingBound = axis.toValue(lo);
       const openStart = lo <= 0 && !(lo === startLo && committedMin > 0);
-      min = openStart ? 0 : meet;
-      max = meet;
+      min = openStart ? 0 : meetingBound;
+      max = meetingBound;
     }
     if (min <= smallest) min = 0;
     if (max >= largest) max = Infinity;
@@ -121,9 +121,9 @@ export default function RangeFacet({ title, values, range, format, keepAllowed, 
   // rather than the value its position rounds to. A range that misses the trace keeps nothing,
   // and its labels spell its bounds as the chip does rather than an inverted range; an open bound
   // of such a range repeats the other bound, because the formats have no spelling for infinity.
-  const misses = range !== null && (range.max < smallest || range.min > largest);
-  const lowerText = misses ? range.min : committedMin > 0 ? committedMin : smallest;
-  const upperText = misses
+  const rangeMissesTrace = range !== null && (range.max < smallest || range.min > largest);
+  const lowerText = rangeMissesTrace ? range.min : committedMin > 0 ? committedMin : smallest;
+  const upperText = rangeMissesTrace
     ? Number.isFinite(range.max)
       ? range.max
       : range.min
@@ -147,12 +147,12 @@ export default function RangeFacet({ title, values, range, format, keepAllowed, 
   const slider = (
     <Slider
       range
-      {...NO_CROSS}
+      {...NON_CROSSING_HANDLES}
       min={0}
       max={STEPS}
       value={positions}
       disabled={!keepAllowed}
-      onChange={v => move(v as [number, number])}
+      onChange={v => moveHandles(v as [number, number])}
       onChangeComplete={commit}
       ariaLabelForHandle={[`${title} lower bound`, `${title} upper bound`]}
       ariaValueTextFormatterForHandle={[
@@ -194,13 +194,13 @@ export default function RangeFacet({ title, values, range, format, keepAllowed, 
         </div>
         <div
           onKeyDownCapture={() => {
-            viaKey.current = true;
+            keyGesture.current = true;
           }}
           onPointerDownCapture={() => {
-            viaKey.current = false;
+            keyGesture.current = false;
           }}
           onBlurCapture={() => {
-            if (viaKey.current && gestureStart.current) commit(positions);
+            if (keyGesture.current && gestureStart.current) commit(positions);
           }}
         >
           <KeepControl allowed={keepAllowed}>{control}</KeepControl>

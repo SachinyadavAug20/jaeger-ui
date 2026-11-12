@@ -69,7 +69,7 @@ export default function FacetList({
       <div className="FacetList" role="group" aria-label={`${title} values`}>
         {rows.map(row => {
           const { isHidden, isOnly } = rowState(hidden, kept, row.value);
-          const only = (
+          const keepOnlyControl = (
             <button
               type="button"
               className={`FacetList--action is-keep ${isOnly ? 'is-on' : ''} ${keepAllowed ? '' : 'is-disabled'}`}
@@ -97,7 +97,7 @@ export default function FacetList({
                 />
               </span>
               <span className="FacetList--count">{row.count}</span>
-              <KeepControl allowed={keepAllowed}>{only}</KeepControl>
+              <KeepControl allowed={keepAllowed}>{keepOnlyControl}</KeepControl>
               <button
                 type="button"
                 className={`FacetList--action is-hide ${isHidden ? 'is-on' : ''}`}

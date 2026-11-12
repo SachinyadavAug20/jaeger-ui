@@ -115,7 +115,7 @@ const formatTokens = (v: number) => formatTokenCount(v) ?? String(v);
 // A facet over one value, or none, has nothing to choose from, and a range handle would only
 // cut that value off, so the facet is drawn only when the sorted values differ on the axis, which
 // starts at one.
-function hasSpread(values: ReadonlyArray<number>): boolean {
+function hasDistinctValues(values: ReadonlyArray<number>): boolean {
   return values[values.length - 1] > Math.max(values[0], 1);
 }
 
@@ -264,7 +264,7 @@ export default function SpanFilterButton({
       }),
     [facets, applyOrDraft]
   );
-  const only = useCallback(
+  const keepOnly = useCallback(
     (property: SetProperty, value: string) =>
       applyOrDraft(f => {
         const kept = setClauseValues(f, 'keep', property);
@@ -345,7 +345,7 @@ export default function SpanFilterButton({
       commitNow(f => {
         const next = nextVerb(clause.verb, f.treeMode);
         if (!next) return f;
-        const displaced = (c: IClause) =>
+        const isDisplacedKeepRange = (c: IClause) =>
           c !== clause &&
           next === 'keep' &&
           c.verb === 'keep' &&
@@ -354,7 +354,9 @@ export default function SpanFilterButton({
           c.criterion.property === clause.criterion.property;
         return {
           ...f,
-          clauses: f.clauses.filter(c => !displaced(c)).map(c => (c === clause ? { ...c, verb: next } : c)),
+          clauses: f.clauses
+            .filter(c => !isDisplacedKeepRange(c))
+            .map(c => (c === clause ? { ...c, verb: next } : c)),
         };
       }),
     [commitNow]
@@ -408,7 +410,7 @@ export default function SpanFilterButton({
       kept={setClauseValues(editing, 'keep', property)}
       keepAllowed={keepAllowed}
       onToggleHidden={value => toggleHidden(property, value)}
-      onOnly={value => only(property, value)}
+      onOnly={value => keepOnly(property, value)}
       onClear={() => clearProperty(property)}
     />
   );
@@ -511,7 +513,7 @@ export default function SpanFilterButton({
           </section>
         )}
         {statusRows.length > 1 && facetList('status', 'Status', statusRows)}
-        {hasSpread(facets.ranges.duration) && (
+        {hasDistinctValues(facets.ranges.duration) && (
           <RangeFacet
             title="Span duration"
             values={facets.ranges.duration}
@@ -521,7 +523,7 @@ export default function SpanFilterButton({
             onChange={range => applyOrDraft(f => withKeepRange(f, 'duration', range))}
           />
         )}
-        {hasSpread(facets.ranges.tokens) && (
+        {hasDistinctValues(facets.ranges.tokens) && (
           <RangeFacet
             title="Span tokens"
             values={facets.ranges.tokens}

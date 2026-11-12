@@ -460,8 +460,8 @@ export function normalizeFilter(filter: ISpanFilter): ISpanFilter {
   const sets = new Map<string, IClause>();
   const clauses: IClause[] = [];
   let changed = false;
-  for (const given of filter.clauses) {
-    let clause = given;
+  for (const original of filter.clauses) {
+    let clause = original;
     if (clause.criterion.shape === 'set') {
       const { property } = clause.criterion;
       const key = `${clause.verb}:${property}`;
