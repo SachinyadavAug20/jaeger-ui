@@ -1032,10 +1032,10 @@ describe('useSpanFilter hook', () => {
       { spanID: 'root', resource: { serviceName: 'svc-a' }, parentSpan: undefined },
       { spanID: 'llm', resource: { serviceName: 'svc-b' }, parentSpan: undefined, genAIKind: 'LLM_CALL' },
     ] as unknown as IOtelSpan[];
-    // The page renders the plain view first, where root protection drops the saved default.
+    // Without a view default, root protection drops the saved default.
     const { rerender } = render(React.createElement(HookRenderer, { trace, mode: 'inline' }));
     expect(mockStoreState.spanFilter).toEqual(EMPTY_SPAN_FILTER);
-    // The auto-switch to the GenAI view resolves afresh, and lift mode may hide the root.
+    // A view default that arrives later resolves afresh, and lift mode may hide the root.
     rerender(React.createElement(HookRenderer, { trace, mode: 'inline', viewDefault: GENAI_VIEW_FILTER }));
     expect(mockStoreState.spanFilter).toEqual(
       normalizeFilter(withHiddenServices(GENAI_VIEW_FILTER, new Set(['svc-a'])))

@@ -32,6 +32,9 @@ import { ETraceViewType } from './types';
 import ScrollManager from './ScrollManager';
 
 let capturedHeaderProps = {};
+// The view type of every header render, in order, so that a test can assert what the first render
+// with the trace showed and not only where the page settled.
+let renderedViewTypes = [];
 let capturedArchiveNotifierProps = {};
 let capturedGraphProps = {};
 
@@ -186,6 +189,7 @@ vi.mock('./TracePageHeader', async () => {
   return {
     default: forwardRef(function MockTracePageHeader(props, ref) {
       capturedHeaderProps = { ...props, ref };
+      renderedViewTypes.push(props.viewType);
       return (
         <div className="TracePageHeader">
           {!props.hideSummary && <div className="TracePageHeader--overviewItems" />}
@@ -258,6 +262,7 @@ describe('<TracePage>', () => {
     useTraceMock.mockReturnValue({ data: trace, isPending: false, isError: false, error: null });
     ScrollManager.mockClear();
     capturedHeaderProps = {};
+    renderedViewTypes = [];
     capturedArchiveNotifierProps = {};
     capturedGraphProps = {};
     mockTraceTimelineStore.focusUiFindMatches.mockClear();
@@ -1443,6 +1448,14 @@ describe('<TracePage>', () => {
     it('auto-switches to GenAITimelineViewer when trace has gen_ai.* attributes', () => {
       render(<TracePage {...genAiProps} />);
       expect(capturedHeaderProps.viewType).toBe(ETraceViewType.GenAITimelineViewer);
+    });
+
+    it('is in the GenAI view from the first render with the trace, with no provisional timeline render', () => {
+      // A timeline render before the switch would resolve the filter without the view default, and a
+      // span hidden by that filter would lose the focus the URL asked for.
+      render(<TracePage {...genAiProps} />);
+      expect(renderedViewTypes.length).toBeGreaterThan(0);
+      expect(new Set(renderedViewTypes)).toEqual(new Set([ETraceViewType.GenAITimelineViewer]));
     });
 
     it('applies the GenAI view default filter while the URL is silent', () => {
