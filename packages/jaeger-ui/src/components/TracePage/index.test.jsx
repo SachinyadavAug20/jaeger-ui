@@ -496,7 +496,10 @@ describe('<TracePage>', () => {
     const localTrace = transformTraceData(raw).asOtelTrace();
     const prunedService = localTrace.spanMap.get(raw.spans[1].spanID).resource.serviceName;
     useTraceMock.mockReturnValue({ data: localTrace, isPending: false, isError: false, error: null });
-    mockTraceTimelineStore.spanFilter = withHiddenServices(EMPTY_SPAN_FILTER, new Set([prunedService]));
+    mockTraceTimelineStore.spanFilter = withHiddenServices(
+      { ...EMPTY_SPAN_FILTER, treeMode: 'remove' },
+      new Set([prunedService])
+    );
 
     render(<TracePage {...defaultProps} params={{ id: raw.traceID }} uiFind="everywhere" />);
 
