@@ -1464,11 +1464,8 @@ describe('<TracePage>', () => {
       // The store mock does not hold writes, so the switch back starts with the default in the store.
       mockTraceTimelineStore.spanFilter = GENAI_VIEW_FILTER;
       act(() => capturedHeaderProps.onTraceViewChange(ETraceViewType.TraceTimelineViewer));
-      expect(mockTraceTimelineStore.setSpanFilter).toHaveBeenLastCalledWith({
-        clauses: [],
-        treeMode: 'remove',
-      });
-      mockTraceTimelineStore.spanFilter = { clauses: [], treeMode: 'remove' };
+      expect(mockTraceTimelineStore.setSpanFilter).toHaveBeenLastCalledWith(EMPTY_SPAN_FILTER);
+      mockTraceTimelineStore.spanFilter = EMPTY_SPAN_FILTER;
     });
 
     it('selects the GenAI view when the initial trace fetch completes', () => {

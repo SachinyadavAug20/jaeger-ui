@@ -285,7 +285,7 @@ describe('resolveInitialFilter', () => {
       // service.
       vi.mocked(decodeSvcFilter).mockReturnValue({ visibleServices: new Set(['svc-b']), stale: false });
       const sanitized = resolveInitialFilter(
-        '?svcFilter=abc.2',
+        '?svcFilter=abc.2&tree=remove',
         ['svc-a', 'svc-b'],
         new Set(['svc-a']),
         GENAI_VIEW_FILTER
@@ -842,9 +842,9 @@ describe('useSpanFilter hook', () => {
     expect(mockStoreState.spanFilter).toEqual(
       normalizeFilter(withHiddenServices(GENAI_VIEW_FILTER, new Set(['svc-a', 'svc-b'])))
     );
-    // The plain view protects the root, so only svc-b stays hidden.
+    // The plain view lifts too, so both services stay hidden without the view default's clause.
     rerender(React.createElement(HookRenderer, { trace, mode: 'inline', viewDefault: null }));
-    expect(mockStoreState.spanFilter).toEqual(serviceFilter('svc-b'));
+    expect(mockStoreState.spanFilter).toEqual(serviceFilter('svc-a', 'svc-b'));
     mockSetSpanFilter.mockImplementation(() => undefined);
   });
 
@@ -1022,7 +1022,7 @@ describe('useSpanFilter hook', () => {
     mockSetSpanFilter.mockImplementation(() => undefined);
   });
 
-  it('applies a saved default that hides the root once the page settles on the GenAI view', () => {
+  it('keeps a saved default that hides the root when the page settles on the GenAI view', () => {
     localStorage.setItem('svcFilter.defaults', JSON.stringify({ prunedServices: ['svc-a'] }));
     mockSetSpanFilter.mockImplementation((filter: ISpanFilter) => {
       mockStoreState.spanFilter = filter;
@@ -1032,10 +1032,10 @@ describe('useSpanFilter hook', () => {
       { spanID: 'root', resource: { serviceName: 'svc-a' }, parentSpan: undefined },
       { spanID: 'llm', resource: { serviceName: 'svc-b' }, parentSpan: undefined, genAIKind: 'LLM_CALL' },
     ] as unknown as IOtelSpan[];
-    // Without a view default, root protection drops the saved default.
+    // The plain view lifts by default, so the saved default may hide the root.
     const { rerender } = render(React.createElement(HookRenderer, { trace, mode: 'inline' }));
-    expect(mockStoreState.spanFilter).toEqual(EMPTY_SPAN_FILTER);
-    // A view default that arrives later resolves afresh, and lift mode may hide the root.
+    expect(mockStoreState.spanFilter).toEqual(serviceFilter('svc-a'));
+    // A view default that arrives later resolves afresh under its own clauses.
     rerender(React.createElement(HookRenderer, { trace, mode: 'inline', viewDefault: GENAI_VIEW_FILTER }));
     expect(mockStoreState.spanFilter).toEqual(
       normalizeFilter(withHiddenServices(GENAI_VIEW_FILTER, new Set(['svc-a'])))
@@ -1059,7 +1059,7 @@ describe('useSpanFilter hook', () => {
     // The user shows svc-b again; the write carries the remaining clauses and no svcFilter.
     capturedOnChange!(GENAI_VIEW_FILTER);
     const navigated = mockNavigate.mock.calls.at(-1)![0] as { search: string };
-    expect(navigated.search).toBe('?f=h%3AspanType%3Anone&tree=lift');
+    expect(navigated.search).toBe('?f=h%3AspanType%3Anone');
     vi.mocked(useLocation).mockReturnValue({
       search: navigated.search,
       pathname: '/trace/abc',
@@ -1079,7 +1079,7 @@ describe('useSpanFilter hook', () => {
   it('does not re-resolve the filter when the detail panel mode changes', () => {
     localStorage.setItem('svcFilter.defaults', JSON.stringify({ prunedServices: ['svc-b'] }));
     vi.mocked(useLocation).mockReturnValue({
-      search: '?f=&tree=lift',
+      search: '?f=',
       pathname: '/trace/abc',
     } as ReturnType<typeof useLocation>);
     mockSetSpanFilter.mockImplementation((filter: ISpanFilter) => {
@@ -1191,7 +1191,7 @@ describe('useSpanFilter hook', () => {
     const trace = makeTrace(['svc-a', 'svc-b']);
     render(React.createElement(HookRenderer, { trace, mode: 'inline', viewDefault: GENAI_VIEW_FILTER }));
     capturedOnChange!({ ...GENAI_VIEW_FILTER, clauses: [] });
-    expect((mockNavigate.mock.calls.at(-1)![0] as { search: string }).search).toBe('?f=&tree=lift');
+    expect((mockNavigate.mock.calls.at(-1)![0] as { search: string }).search).toBe('?f=');
   });
 
   it('does not clear detailStates in inline mode when service is pruned via onApply', () => {
