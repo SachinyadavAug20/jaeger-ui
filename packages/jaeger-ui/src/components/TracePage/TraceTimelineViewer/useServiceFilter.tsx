@@ -222,6 +222,7 @@ export function buildFilterSearch(
   return searchOf(params);
 }
 
+
 // The merged config always carries the default, so the fallback only narrows the type.
 const DEFAULT_APPLY_THRESHOLD = defaultConfig.traceTimeline?.filterApplyThreshold ?? 10_000;
 const NO_SERVICES: IOtelTrace['services'] = [];
@@ -295,10 +296,10 @@ export function useSpanFilter(
   // that filter, once per change, in one pass over the spans; the memoized set that TracePage holds
   // is for the committed filter and is not yet updated. The trace and the panel mode are read
   // through a ref so that a change to either does not re-run the resolve effect below.
-  const latest = useRef({ trace, detailPanelMode });
-  latest.current = { trace, detailPanelMode };
+  const latestProps = useRef({ trace, detailPanelMode });
+  latestProps.current = { trace, detailPanelMode };
   const deselectHidden = useCallback((filter: ISpanFilter) => {
-    const { trace: current, detailPanelMode: mode } = latest.current;
+    const { trace: current, detailPanelMode: mode } = latestProps.current;
     if (!current || mode !== 'sidepanel') return;
     const currentSelectedID = getSelectedSpanID(useTraceTimelineStore.getState().detailStates);
     if (currentSelectedID && evaluateSpanFilter(current.spans, filter).hiddenIDs.has(currentSelectedID)) {
@@ -333,7 +334,7 @@ export function useSpanFilter(
     const current = useTraceTimelineStore.getState().spanFilter;
     const resolve = (view: ISpanFilter | null) =>
       resolveInitialFilter(location.search, sortedServiceNames, rootServiceNames, view);
-    const spans = latest.current.trace?.spans;
+    const spans = latestProps.current.trace?.spans;
     const leavesNothing = (f: ISpanFilter) =>
       Boolean(spans?.length) && evaluateSpanFilter(spans!, f).hiddenIDs.size >= spans!.length;
     let { filter, cleanSearch } = resolve(viewDefault);
@@ -348,11 +349,11 @@ export function useSpanFilter(
       const without = withHiddenServices(filter, new Set());
       if (!leavesNothing(without)) filter = without;
     }
-    // Avoid unnecessary Zustand writes (and re-renders) when the resolved filter matches. The
-    // selection is checked either way, because a trace that arrives after the filter can select a
-    // span the filter hides.
-    if (!spanFiltersEqual(current, filter)) setSpanFilter(filter);
-    deselectHidden(filter);
+    // Avoid unnecessary Zustand writes (and re-renders) when the resolved filter matches.
+    if (!spanFiltersEqual(current, filter)) {
+      setSpanFilter(filter);
+      deselectHidden(filter);
+    }
     setFilterTrace(latestTrace.current);
     if (cleanSearch != null && cleanSearch !== location.search) {
       writtenSearch.current = cleanSearch;

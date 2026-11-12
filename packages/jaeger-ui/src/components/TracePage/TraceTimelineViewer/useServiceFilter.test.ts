@@ -267,7 +267,7 @@ describe('resolveInitialFilter', () => {
       );
     });
 
-    it('keeps the URL speaking when a cleanup removes svcFilter, before or under a view default', () => {
+    it('keeps a filter parameter in the URL when a cleanup removes svcFilter, before or under a view default', () => {
       vi.mocked(decodeSvcFilter).mockReturnValue({ visibleServices: new Set(), stale: true });
       const stale = resolveInitialFilter('?svcFilter=stale.ff', ['svc-a'], roots, GENAI_VIEW_FILTER);
       expect(stale).toEqual({ filter: EMPTY_SPAN_FILTER, cleanSearch: '?f=' });
