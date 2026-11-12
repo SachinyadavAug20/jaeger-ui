@@ -942,7 +942,7 @@ describe('SpanFilterButton', () => {
     });
 
     it('disables the eye action in remove mode with the tree mode tooltip on focus', async () => {
-      renderButton(makeTrace(['svc-a', 'svc-b']));
+      renderButton(makeTrace(['svc-a', 'svc-b']), REMOVE_FILTER);
       await open();
       const only = screen.getByRole('button', { name: 'Only svc-b' });
       expect(only).toHaveAttribute('aria-disabled', 'true');
@@ -1341,7 +1341,7 @@ describe('SpanFilterButton', () => {
     });
 
     it('hides a status with the crossed-out eye in either mode', async () => {
-      render(<Stateful trace={withErrorSpan(makeTrace(['svc-a', 'svc-b']))} />);
+      render(<Stateful trace={withErrorSpan(makeTrace(['svc-a', 'svc-b']))} filter={REMOVE_FILTER} />);
       await open();
       fireEvent.click(screen.getByRole('button', { name: 'Hide Error' }));
       expect(onChange).toHaveBeenLastCalledWith({ ...hideErrors, treeMode: 'remove' });
@@ -1349,7 +1349,7 @@ describe('SpanFilterButton', () => {
     });
 
     it('disables the eye in remove mode', async () => {
-      renderButton(withErrorSpan(makeTrace(['svc-a', 'svc-b'])));
+      renderButton(withErrorSpan(makeTrace(['svc-a', 'svc-b'])), REMOVE_FILTER);
       await open();
       const only = screen.getByRole('button', { name: 'Only Error' });
       expect(only).toHaveAttribute('aria-disabled', 'true');
@@ -1443,7 +1443,9 @@ describe('SpanFilterButton', () => {
     });
 
     it('adds a hide clause from the crossed eye, in remove mode too', async () => {
-      render(<Stateful trace={withAttribute(makeTrace(['svc-a', 'svc-b']), 'k', 'v')} />);
+      render(
+        <Stateful trace={withAttribute(makeTrace(['svc-a', 'svc-b']), 'k', 'v')} filter={REMOVE_FILTER} />
+      );
       await open();
       const input = screen.getByRole('textbox', { name: 'Attribute contains' });
       fireEvent.change(input, { target: { value: 'k:v' } });
@@ -1456,7 +1458,7 @@ describe('SpanFilterButton', () => {
     });
 
     it('disables the keep eye in remove mode, with the reason on keyboard focus', async () => {
-      renderButton(makeTrace(['svc-a', 'svc-b']));
+      renderButton(makeTrace(['svc-a', 'svc-b']), REMOVE_FILTER);
       await open();
       const keep = screen.getByRole('button', { name: 'Keep spans with it' });
       expect(keep).toHaveAttribute('aria-disabled', 'true');
@@ -1467,7 +1469,7 @@ describe('SpanFilterButton', () => {
     it('ignores Enter and the keep eye in remove mode', async () => {
       // The root carries the attribute, so the keep clause would not be held for hiding the root.
       const trace = withAttribute(makeTrace(['svc-a', 'svc-b']), 'k', 'v', 0);
-      render(<Stateful trace={trace} />);
+      render(<Stateful trace={trace} filter={REMOVE_FILTER} />);
       await open();
       const input = screen.getByRole('textbox', { name: 'Attribute contains' });
       fireEvent.change(input, { target: { value: 'k:v' } });
@@ -1533,7 +1535,7 @@ describe('SpanFilterButton', () => {
     });
 
     it('disables the hide eye in remove mode when every root span has the attribute', async () => {
-      renderButton(withAttribute(makeTrace(['svc-a', 'svc-b']), 'k', 'v', 0));
+      renderButton(withAttribute(makeTrace(['svc-a', 'svc-b']), 'k', 'v', 0), REMOVE_FILTER);
       await open();
       fireEvent.change(screen.getByRole('textbox', { name: 'Attribute contains' }), {
         target: { value: 'k:v' },
@@ -1571,7 +1573,7 @@ describe('SpanFilterButton', () => {
     });
 
     it('is disabled in remove mode, with the reason on keyboard focus', async () => {
-      renderButton(makeTrace(['svc-a', 'svc-b']));
+      renderButton(makeTrace(['svc-a', 'svc-b']), REMOVE_FILTER);
       await open();
       screen.getAllByRole('slider').forEach(h => expect(h).toHaveAttribute('aria-disabled', 'true'));
       const group = screen.getByRole('group', { name: 'Span duration range' });
