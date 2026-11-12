@@ -337,17 +337,17 @@ function isKeepRange(clause: IClause, property: RangeProperty): clause is RangeC
  * single value at their lower bound, so that the slider has a range to draw.
  */
 export function keepRange(filter: ISpanFilter, property: RangeProperty): { min: number; max: number } | null {
-  let found = false;
+  let hasKeepRange = false;
   let min = 0;
   let max = Infinity;
   for (const clause of filter.clauses) {
     if (isKeepRange(clause, property)) {
-      found = true;
+      hasKeepRange = true;
       min = Math.max(min, clause.criterion.min);
       max = Math.min(max, clause.criterion.max);
     }
   }
-  return found ? { min, max: Math.max(min, max) } : null;
+  return hasKeepRange ? { min, max: Math.max(min, max) } : null;
 }
 
 /** Replaces the filter's keep clauses on the range property by one for the range, or removes them when null. */

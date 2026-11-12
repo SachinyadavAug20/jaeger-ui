@@ -427,14 +427,14 @@ export default function SpanFilterButton({
   const spanTypeRows = countRows('spanType', facets.values.spanType);
   const kindRows = countRows('kind', facets.values.kind);
   const attributeEye = (verb: Verb, reason: string | null) => {
-    const on = attributeText !== '' && !reason;
+    const enabled = attributeText !== '' && !reason;
     return (
       <KeepControl allowed={!reason} reason={reason ?? undefined}>
         <button
           type="button"
-          className={`FacetList--action is-${verb} ${on ? '' : 'is-disabled'}`}
+          className={`FacetList--action is-${verb} ${enabled ? '' : 'is-disabled'}`}
           aria-label={verb === 'keep' ? 'Keep spans with it' : 'Hide spans with it'}
-          aria-disabled={!on}
+          aria-disabled={!enabled}
           onClick={() => addAttribute(verb)}
         >
           {verb === 'keep' ? <IoEye aria-hidden /> : <IoEyeOff aria-hidden />}
