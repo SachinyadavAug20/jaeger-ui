@@ -1761,7 +1761,8 @@ describe('SpanFilterButton', () => {
       press(upper, RIGHT);
       expect(upper).toHaveAttribute('aria-valuenow', '64');
       fireEvent.click(screen.getByText('Clear all'));
-      expect(upper).toHaveAttribute('aria-valuenow', '100');
+      await open();
+      expect(screen.getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '100');
     });
 
     it('drops the clause when a handle returns to the end it started from', async () => {
@@ -2114,7 +2115,8 @@ describe('SpanFilterButton', () => {
       press(lower, RIGHT);
       expect(lower).toHaveAttribute('aria-valuenow', '2');
       fireEvent.click(screen.getByText('Clear all'));
-      expect(lower).toHaveAttribute('aria-valuenow', '0');
+      await open();
+      expect(screen.getAllByRole('slider')[0]).toHaveAttribute('aria-valuenow', '0');
     });
 
     it('treats a URL bound that excludes no span as open when the other handle meets it', async () => {
