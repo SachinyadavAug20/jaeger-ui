@@ -240,12 +240,7 @@ describe('resolveInitialFilter', () => {
     const svcDefault = { prunedServices: ['svc-b'] };
 
     it('applies the view default while the URL carries none of f, tree and svcFilter', () => {
-      const { filter } = resolveInitialFilter(
-        '?uiFind=x',
-        ['svc-a', 'svc-b'],
-        roots,
-        GENAI_VIEW_FILTER
-      );
+      const { filter } = resolveInitialFilter('?uiFind=x', ['svc-a', 'svc-b'], roots, GENAI_VIEW_FILTER);
       expect(filter).toEqual(GENAI_VIEW_FILTER);
     });
 
@@ -275,9 +270,7 @@ describe('resolveInitialFilter', () => {
       expect(resolveInitialFilter('?svcFilter=stale.ff', ['svc-a'], roots).cleanSearch).toBe('?f=');
       // A tree parameter alone states no filter, so the cleanup adds the empty f and drops the
       // parameter for the default mode.
-      expect(resolveInitialFilter('?svcFilter=stale.ff&tree=lift', ['svc-a'], roots).cleanSearch).toBe(
-        '?f='
-      );
+      expect(resolveInitialFilter('?svcFilter=stale.ff&tree=lift', ['svc-a'], roots).cleanSearch).toBe('?f=');
       expect(
         resolveInitialFilter('?svcFilter=stale.ff&uiFind=x', ['svc-a'], roots, GENAI_VIEW_FILTER).cleanSearch
       ).toBe('?f=&uiFind=x');
@@ -301,12 +294,7 @@ describe('resolveInitialFilter', () => {
 
     it('renders a svcFilter link as before the view had a default', () => {
       vi.mocked(decodeSvcFilter).mockReturnValue({ visibleServices: new Set(['svc-a']), stale: false });
-      const url = resolveInitialFilter(
-        '?svcFilter=abc.1',
-        ['svc-a', 'svc-b'],
-        roots,
-        GENAI_VIEW_FILTER
-      );
+      const url = resolveInitialFilter('?svcFilter=abc.1', ['svc-a', 'svc-b'], roots, GENAI_VIEW_FILTER);
       expect(url.filter).toEqual({
         ...withHiddenServices(EMPTY_SPAN_FILTER, new Set(['svc-b'])),
         treeMode: 'remove',
@@ -902,7 +890,7 @@ describe('useSpanFilter hook', () => {
     mockSetSpanFilter.mockImplementation(() => undefined);
   });
 
-  it('resolves again after another navigation restores the old URL under a new key', () => {
+  it('resolves the silent URL afresh after another navigation restores it under a new key', () => {
     localStorage.setItem('svcFilter.defaults', JSON.stringify({ prunedServices: ['svc-b'] }));
     mockSetSpanFilter.mockImplementation((filter: ISpanFilter) => {
       mockStoreState.spanFilter = filter;
@@ -929,11 +917,13 @@ describe('useSpanFilter hook', () => {
     } as ReturnType<typeof useLocation>);
     rerender(React.createElement(HookRenderer, { trace, mode: 'inline' }));
     rerender(React.createElement(HookRenderer, { trace, mode: 'inline', viewDefault: GENAI_VIEW_FILTER }));
-    expect(mockStoreState.spanFilter).toEqual(GENAI_VIEW_FILTER);
+    expect(mockStoreState.spanFilter).toEqual(
+      normalizeFilter(withHiddenServices(GENAI_VIEW_FILTER, new Set(['svc-b'])))
+    );
     mockSetSpanFilter.mockImplementation(() => undefined);
   });
 
-  it('keeps the saved default when the URL clauses leave no span by themselves', () => {
+  it('leaves the saved default aside when the URL carries clauses, even ones that leave no span', () => {
     localStorage.setItem('svcFilter.defaults', JSON.stringify({ prunedServices: ['svc-b'] }));
     vi.mocked(useLocation).mockReturnValue({
       search: '?f=k%3Astatus%3Aerror',
@@ -945,9 +935,7 @@ describe('useSpanFilter hook', () => {
       { spanID: 'child', resource: { serviceName: 'svc-b' }, parentSpan: undefined, status: { code: 0 } },
     ] as unknown as IOtelSpan[];
     render(React.createElement(HookRenderer, { trace, mode: 'inline' }));
-    expect(hiddenServices(mockSetSpanFilter.mock.calls.at(-1)![0] as ISpanFilter)).toEqual(
-      new Set(['svc-b'])
-    );
+    expect(hiddenServices(mockSetSpanFilter.mock.calls.at(-1)![0] as ISpanFilter)).toEqual(new Set());
   });
 
   it('re-reads the saved default when another navigation wins over the one the hook wrote', () => {
@@ -1005,7 +993,7 @@ describe('useSpanFilter hook', () => {
     vi.mocked(decodeSvcFilter).mockReturnValue(null);
   });
 
-  it('keeps the saved default across a view switch when the URL carries an empty svcFilter', () => {
+  it('applies both defaults across a view switch when the URL carries only an empty svcFilter', () => {
     localStorage.setItem('svcFilter.defaults', JSON.stringify({ prunedServices: ['svc-b'] }));
     vi.mocked(useLocation).mockReturnValue({
       search: '?svcFilter=',
@@ -1018,7 +1006,9 @@ describe('useSpanFilter hook', () => {
     const { rerender } = render(React.createElement(HookRenderer, { trace, mode: 'inline' }));
     expect(mockStoreState.spanFilter).toEqual(serviceFilter('svc-b'));
     rerender(React.createElement(HookRenderer, { trace, mode: 'inline', viewDefault: GENAI_VIEW_FILTER }));
-    expect(mockStoreState.spanFilter).toEqual(serviceFilter('svc-b'));
+    expect(mockStoreState.spanFilter).toEqual(
+      normalizeFilter(withHiddenServices(GENAI_VIEW_FILTER, new Set(['svc-b'])))
+    );
     mockSetSpanFilter.mockImplementation(() => undefined);
   });
 
@@ -1078,10 +1068,6 @@ describe('useSpanFilter hook', () => {
 
   it('does not re-resolve the filter when the detail panel mode changes', () => {
     localStorage.setItem('svcFilter.defaults', JSON.stringify({ prunedServices: ['svc-b'] }));
-    vi.mocked(useLocation).mockReturnValue({
-      search: '?f=',
-      pathname: '/trace/abc',
-    } as ReturnType<typeof useLocation>);
     mockSetSpanFilter.mockImplementation((filter: ISpanFilter) => {
       mockStoreState.spanFilter = filter;
     });
@@ -1090,11 +1076,12 @@ describe('useSpanFilter hook', () => {
       React.createElement(HookRenderer, { trace, mode: 'inline', viewDefault: GENAI_VIEW_FILTER })
     );
     expect(mockSetSpanFilter).toHaveBeenLastCalledWith(
-      withHiddenServices({ ...EMPTY_SPAN_FILTER, treeMode: 'lift' }, new Set(['svc-b']))
+      normalizeFilter(withHiddenServices(GENAI_VIEW_FILTER, new Set(['svc-b'])))
     );
-    // The user shows svc-b again; the URL is unchanged because the saved default wrote nothing.
-    capturedOnChange!({ ...EMPTY_SPAN_FILTER, treeMode: 'lift' });
-    expect(mockSetSpanFilter).toHaveBeenLastCalledWith({ ...EMPTY_SPAN_FILTER, treeMode: 'lift' });
+    // The user shows svc-b again. The location mock does not follow the navigation, so the resolve
+    // effect gets no new input from it either.
+    capturedOnChange!(GENAI_VIEW_FILTER);
+    expect(mockSetSpanFilter).toHaveBeenLastCalledWith(GENAI_VIEW_FILTER);
     const calls = mockSetSpanFilter.mock.calls.length;
     rerender(React.createElement(HookRenderer, { trace, mode: 'sidepanel', viewDefault: GENAI_VIEW_FILTER }));
     expect(mockSetSpanFilter).toHaveBeenCalledTimes(calls);

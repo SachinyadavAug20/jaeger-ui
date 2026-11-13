@@ -222,7 +222,6 @@ export function buildFilterSearch(
   return searchOf(params);
 }
 
-
 // The merged config always carries the default, so the fallback only narrows the type.
 const DEFAULT_APPLY_THRESHOLD = defaultConfig.traceTimeline?.filterApplyThreshold ?? 10_000;
 const NO_SERVICES: IOtelTrace['services'] = [];
@@ -345,12 +344,12 @@ export function useSpanFilter(
       const without = withHiddenServices(filter, new Set());
       if (!leavesNothing(without)) filter = without;
     }
-    // Avoid unnecessary Zustand writes (and re-renders) when the resolved filter matches.
-    if (!spanFiltersEqual(current, filter)) {
-      setSpanFilter(filter);
-      deselectHidden(filter);
-    }
-    setFilterTrace(latestTrace.current);
+    // Avoid unnecessary Zustand writes (and re-renders) when the resolved filter matches. The
+    // selection is checked either way, because a trace that arrives after the filter can select a
+    // span the filter hides.
+    if (!spanFiltersEqual(current, filter)) setSpanFilter(filter);
+    deselectHidden(filter);
+    setFilterTrace(latestProps.current.trace);
     if (cleanSearch != null && cleanSearch !== location.search) {
       writtenSearch.current = cleanSearch;
       navigate(
