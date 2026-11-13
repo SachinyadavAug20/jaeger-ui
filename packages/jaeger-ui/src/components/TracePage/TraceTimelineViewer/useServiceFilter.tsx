@@ -276,10 +276,6 @@ export function useSpanFilter(
   const spanFilter = useTraceTimelineStore(s => s.spanFilter);
   const setSpanFilter = useTraceTimelineStore(s => s.setSpanFilter);
   const [filterTrace, setFilterTrace] = useState<IOtelTrace | TNil>(null);
-  // The trace is read through a ref so that the resolve effect below keeps its inputs; a new trace
-  // object re-runs it through the service lists anyway.
-  const latestTrace = useRef(trace);
-  latestTrace.current = trace;
   const hiddenIDs = useMemo(
     () => evaluateSpanFilter(trace?.spans, spanFilter).hiddenIDs,
     [trace?.spans, spanFilter]
