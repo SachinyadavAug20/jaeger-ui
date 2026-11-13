@@ -253,20 +253,9 @@ function isSetClause(clause: IClause, verb: Verb, property: SetProperty): clause
   return clause.verb === verb && clause.criterion.shape === 'set' && clause.criterion.property === property;
 }
 
-/** The hide clause on service is the clause that the popover's service list edits. */
-function isServiceHideClause(clause: IClause): clause is SetClause {
-  return isSetClause(clause, 'hide', 'service');
-}
-
 /** The services the filter hides through its hide clause on service. */
 export function hiddenServices(filter: ISpanFilter): Set<string> {
-  // A URL may repeat the clause, and evaluation hides the union, so the union is what the popover
-  // shows and root protection checks.
-  const services = new Set<string>();
-  for (const clause of filter.clauses) {
-    if (isServiceHideClause(clause)) clause.criterion.values.forEach(v => services.add(v));
-  }
-  return services;
+  return setClauseValues(filter, 'hide', 'service');
 }
 
 /** Replaces the filter's hide clause on service with one for the given services, or removes it when empty. */
@@ -274,10 +263,16 @@ export function withHiddenServices(filter: ISpanFilter, services: ReadonlySet<st
   return withSetClause(filter, 'hide', 'service', services);
 }
 
-/** The values of the filter's first clause with the verb on the set property, or an empty set. */
+/**
+ * The values of the filter's clauses with the verb on the set property, or an empty set. A URL may
+ * repeat a clause, and evaluation applies them all, so the union is what the controls show.
+ */
 export function setClauseValues(filter: ISpanFilter, verb: Verb, property: SetProperty): Set<string> {
-  const clause = filter.clauses.find(c => isSetClause(c, verb, property));
-  return clause ? new Set(clause.criterion.values) : new Set();
+  const values = new Set<string>();
+  for (const clause of filter.clauses) {
+    if (isSetClause(clause, verb, property)) clause.criterion.values.forEach(v => values.add(v));
+  }
+  return values;
 }
 
 /**
